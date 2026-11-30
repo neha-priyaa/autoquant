@@ -47,12 +47,12 @@ describe("Chat screen", () => {
   it("shows the bridge's failure message when the CLI errors", async () => {
     vi.mocked(sendChat).mockResolvedValue({
       ok: false, offline: false,
-      error: "claude CLI not found on PATH",
+      error: "opencode CLI not found on PATH",
     });
     render(<Chat />);
     await ask("hi");
     await waitFor(() =>
-      expect(screen.getByText(/claude CLI not found on PATH/)).toBeInTheDocument());
+      expect(screen.getByText(/opencode CLI not found on PATH/)).toBeInTheDocument());
   });
 
   it("renders the reply as an assistant bubble", async () => {
@@ -78,6 +78,39 @@ describe("Chat screen", () => {
       expect(document.querySelector(".md li")?.textContent).toContain("1.06");
       expect(document.querySelector(".md table")).not.toBeNull();
     });
+  });
+
+  it("renders a chart the reply embeds as a markdown image", async () => {
+    vi.mocked(sendChat).mockResolvedValue({
+      ok: true,
+      reply: "Here is the equity curve:\n\n![equity curve](http://127.0.0.1:8787/attachments/equity.png)",
+      sessionId: "s1",
+    });
+    render(<Chat />);
+    await ask("show the equity curve");
+    await waitFor(() => {
+      const img = document.querySelector(".md img");
+      expect(img).not.toBeNull();
+      expect(img).toHaveAttribute(
+        "src", "http://127.0.0.1:8787/attachments/equity.png");
+      expect(img).toHaveAttribute("alt", "equity curve");
+    });
+  });
+
+  it("does not render images from unsafe sources", async () => {
+    vi.mocked(sendChat).mockResolvedValue({
+      ok: true,
+      reply: "![sneaky](javascript:alert(1)) ![ok](/attachments/ok.png)",
+      sessionId: "s1",
+    });
+    render(<Chat />);
+    await ask("show it");
+    await waitFor(() =>
+      expect(document.querySelector(".md img")).not.toBeNull());
+    const srcs = [...document.querySelectorAll(".md img")]
+      .map(img => img.getAttribute("src"));
+    expect(srcs).toEqual(["/attachments/ok.png"]);
+    expect(document.body.innerHTML).not.toContain("javascript:");
   });
 });
 

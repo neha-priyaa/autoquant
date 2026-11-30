@@ -8,6 +8,13 @@ import { useDocumentTitle } from "../../lib/useDocumentTitle";
 
 interface Msg { role: "user" | "assistant"; text: string }
 
+// replies are untrusted: only http(s) and bridge-relative image sources
+// render; anything else degrades to its alt text
+function SafeImg({ src, alt }: { src?: string; alt?: string }) {
+  if (!src || !/^(https?:\/\/|\/)/.test(src)) return <span>{alt}</span>;
+  return <img src={src} alt={alt ?? ""} loading="lazy" />;
+}
+
 export default function Chat() {
   useDocumentTitle("Chat");
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -98,8 +105,9 @@ export default function Chat() {
     <div className="flex h-[calc(100vh-8rem)] flex-col">
       <h1 className="text-4xl font-light">Chat</h1>
       <p className="mt-2 font-mono text-xs text-dim">
-        YOUR LOCAL CLAUDE SUBSCRIPTION VIA THE CLI BRIDGE — answers are
-        grounded in the research snapshot at session start
+        LOCAL CODER + REVIEWER PIPELINE VIA THE OPENCODE CLI BRIDGE —
+        answers are grounded in the research snapshot; ask for a chart
+        (equity curve, drawdown, underwater plot, heatmap) and it renders
       </p>
 
       <div className="mt-4 flex items-center justify-between font-mono text-[11px] tracking-widest">
@@ -155,6 +163,8 @@ export default function Chat() {
         {messages.length === 0 ? (
           <div className="m-auto max-w-md text-center text-sm text-dim">
             Ask about your research: counts, runs, failures, specs, catalog…
+            or ask for a chart: equity curve, drawdown, underwater plot,
+            heatmap.
             <div className="mt-3 font-mono text-[11px]">
               requires the local bridge:{" "}
               <code className="text-ink">{BRIDGE_START}</code>
@@ -165,7 +175,14 @@ export default function Chat() {
             m.role === "assistant" ? (
               <div key={i}
                    className="md my-2 max-w-[85%] self-start border border-line bg-bg px-4 py-3 text-sm leading-relaxed text-ink/95">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.text}</ReactMarkdown>
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{
+                    img: ({ src, alt }) => <SafeImg src={src} alt={alt} />,
+                  }}
+                >
+                  {m.text}
+                </ReactMarkdown>
               </div>
             ) : (
               <div key={i}

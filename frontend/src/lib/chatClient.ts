@@ -1,6 +1,7 @@
-/** Client for the local CLI bridge (local_bridge.py). The bridge shells out
- * to the claude CLI, keeps conversation memory via claude session ids, and
- * saves transcripts under the repo's data/chat/. */
+/** Client for the local CLI bridge (local_bridge.py). The bridge runs every
+ * message through a coder + reviewer pipeline via the opencode CLI, serves
+ * generated chart images from its /attachments route, and saves transcripts
+ * under the repo's data/chat/. */
 
 const BRIDGE = import.meta.env.VITE_CHAT_BRIDGE_URL ?? "http://127.0.0.1:8787";
 

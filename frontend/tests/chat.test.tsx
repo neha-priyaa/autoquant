@@ -112,6 +112,22 @@ describe("Chat screen", () => {
     expect(srcs).toEqual(["/attachments/ok.png"]);
     expect(document.body.innerHTML).not.toContain("javascript:");
   });
+
+  it("does not render protocol-relative image sources", async () => {
+    vi.mocked(sendChat).mockResolvedValue({
+      ok: true,
+      reply: "![sneaky](//evil.example/x.png) ![ok](/attachments/ok.png)",
+      sessionId: "s1",
+    });
+    render(<Chat />);
+    await ask("show it");
+    await waitFor(() =>
+      expect(document.querySelector(".md img")).not.toBeNull());
+    const srcs = [...document.querySelectorAll(".md img")]
+      .map(img => img.getAttribute("src"));
+    expect(srcs).toEqual(["/attachments/ok.png"]);
+    expect(document.body.innerHTML).not.toContain("evil.example");
+  });
 });
 
 describe("Chat history", () => {

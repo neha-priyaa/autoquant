@@ -11,7 +11,7 @@ interface Msg { role: "user" | "assistant"; text: string }
 // replies are untrusted: only http(s) and bridge-relative image sources
 // render; anything else degrades to its alt text
 function SafeImg({ src, alt }: { src?: string; alt?: string }) {
-  if (!src || !/^(https?:\/\/|\/)/.test(src)) return <span>{alt}</span>;
+  if (!src || !/^(https?:\/\/|\/(?!\/))/.test(src)) return <span>{alt}</span>;
   return <img src={src} alt={alt ?? ""} loading="lazy" />;
 }
 

@@ -456,6 +456,47 @@ class TestRunOpenCode:
         with pytest.raises(ws.CLIError, match="empty"):
             asyncio.run(ws.run_opencode("hi", ws.CODER_MODEL, auto=True))
 
+    def test_concurrent_invocations_do_not_overlap(self, monkeypatch):
+        """opencode's own state database fails under parallel processes
+        ("database is locked"); the bridge must serialize CLI calls."""
+        ws = load_module()
+        in_flight = 0
+        peak = 0
+
+        class SlowProc:
+            pid = 4242
+            returncode = 0
+            killed = False
+
+            async def communicate(self):
+                nonlocal in_flight, peak
+                in_flight += 1
+                peak = max(peak, in_flight)
+                await asyncio.sleep(0.05)
+                in_flight -= 1
+                return b"reply", b""
+
+            async def wait(self):
+                return 0
+
+            def kill(self):
+                self.killed = True
+
+        async def fake_exec(*args, **kwargs):
+            return SlowProc()
+
+        monkeypatch.setattr(ws.asyncio, "create_subprocess_exec", fake_exec)
+
+        async def two_at_once():
+            return await asyncio.gather(
+                ws.run_opencode("a", ws.CODER_MODEL, auto=True),
+                ws.run_opencode("b", ws.REVIEWER_MODEL, auto=False),
+            )
+
+        out = asyncio.run(two_at_once())
+        assert [r["reply"] for r in out] == ["reply", "reply"]
+        assert peak == 1
+
     def test_timeout_kills_the_process_group(self, monkeypatch):
         proc = self.FakeProc(delay=1.0)
         ws = self.install(monkeypatch, proc)

@@ -46,7 +46,10 @@ CODER_MODEL = os.environ.get(
     "AUTOQUANT_CHAT_CODER", "opencode/deepseek-v4.1-flash-free")
 REVIEWER_MODEL = os.environ.get(
     "AUTOQUANT_CHAT_REVIEWER", "opencode/mimo-v2.6-flash-free")
-TIMEOUT_S = 300
+# single uncontented reviewer calls have been observed at 322-388s on the
+# free tier; 300s killed valid reviewer stages and silently degraded
+# those exchanges to the raw coder draft
+TIMEOUT_S = 600
 TITLE_MAX = 60
 MAX_MESSAGE_CHARS = 16_000
 MAX_BODY_BYTES = 64 * 1024
@@ -150,8 +153,21 @@ def parse_reply(stdout: str) -> dict:
     return {"reply": text, "sessionId": None}
 
 
+# opencode's own state database fails under parallel processes
+# ("database is locked"), so its invocations are serialized bridge-wide
+_opencode_lock = asyncio.Lock()
+
+
 async def run_opencode(message: str, model: str, auto: bool = False) -> dict:
-    """Spawn the opencode CLI and return its reply text."""
+    """Spawn the opencode CLI and return its reply text. Serialized: a
+    coder and a reviewer (or two concurrent exchanges) must never run
+    the CLI at the same time."""
+    async with _opencode_lock:
+        return await _run_opencode_locked(message, model, auto)
+
+
+async def _run_opencode_locked(message: str, model: str,
+                               auto: bool = False) -> dict:
     try:
         proc = await asyncio.create_subprocess_exec(
             "opencode", *build_opencode_args(message, model, auto),
